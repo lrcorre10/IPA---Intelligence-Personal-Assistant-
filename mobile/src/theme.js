@@ -1,0 +1,21 @@
+// Central color + spacing tokens so the whole app stays consistent.
+export const colors = {
+  bg: '#0f172a',
+  surface: '#1e293b',
+  surfaceAlt: '#0b1220',
+  border: '#334155',
+  primary: '#6366f1',
+  primaryText: '#ffffff',
+  text: '#e2e8f0',
+  textDim: '#94a3b8',
+  textFaint: '#64748b',
+  title: '#f8fafc',
+  danger: '#ef4444',
+  warn: '#f59e0b',
+  ok: '#22c55e',
+  blockBg: '#422006',
+  blockText: '#fbbf24',
+  errorBg: '#450a0a',
+  code: '#0b1220',
+  codeText: '#a5b4fc',
+};

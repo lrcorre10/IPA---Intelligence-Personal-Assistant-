@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>IPA — Intelligent Personal Assistant</title>
+  <style>
+    :root { color-scheme: light dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: #0f1115; color: #e6e6e6; display: flex; flex-direction: column; height: 100vh;
+    }
+    header { padding: 14px 20px; border-bottom: 1px solid #232733; }
+    header h1 { font-size: 16px; margin: 0; }
+    header p { margin: 4px 0 0; font-size: 12px; color: #8a93a6; }
+    #log { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+    .msg { max-width: 760px; padding: 10px 14px; border-radius: 10px; white-space: pre-wrap; word-wrap: break-word; line-height: 1.45; }
+    .user { align-self: flex-end; background: #2b6cb0; color: #fff; }
+    .bot { align-self: flex-start; background: #1b1f2a; border: 1px solid #232733; }
+    .meta { font-size: 11px; color: #8a93a6; margin-top: 4px; }
+    .blocked { border-color: #b04a2b; }
+    form { display: flex; gap: 8px; padding: 14px 20px; border-top: 1px solid #232733; }
+    input[type=text] { flex: 1; padding: 10px 12px; border-radius: 8px; border: 1px solid #2a2f3d; background: #11141b; color: #e6e6e6; font-size: 14px; }
+    button { padding: 10px 16px; border-radius: 8px; border: none; background: #2b6cb0; color: #fff; font-size: 14px; cursor: pointer; }
+    button:disabled { opacity: 0.5; cursor: default; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>IPA — Intelligent Personal Assistant</h1>
+    <p>LangGraph multi-agent core · 3 guardrail layers · OpenTelemetry traces in Jaeger</p>
+  </header>
+  <div id="log"></div>
+  <form id="form" autocomplete="off">
+    <input id="input" type="text" placeholder="Ask me something… (try: what is OpenTelemetry?)" />
+    <button id="send" type="submit">Send</button>
+  </form>
+
+  <script nonce="__CSP_NONCE__">
+    const log = document.getElementById('log');
+    const form = document.getElementById('form');
+    const input = document.getElementById('input');
+    const send = document.getElementById('send');
+
+    // IMPORTANT: model output is UNTRUSTED. Always use textContent — never
+    // innerHTML — so the model can never inject markup or scripts (OWASP LLM02).
+    function addMessage(role, text, meta) {
+      const el = document.createElement('div');
+      el.className = 'msg ' + (role === 'user' ? 'user' : 'bot');
+      el.textContent = text;
+      if (meta) {
+        const m = document.createElement('div');
+        m.className = 'meta';
+        m.textContent = meta;
+        el.appendChild(m);
+      }
+      log.appendChild(el);
+      log.scrollTop = log.scrollHeight;
+      return el;
+    }
+
+    async function streamReply(message, botEl) {
+      const resp = await fetch('/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message, stream: true }),
+      });
+      if (!resp.ok) {
+        botEl.textContent = 'Error: ' + resp.status;
+        return;
+      }
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      botEl.textContent = '';
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop();
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            const chunk = line.slice(6);
+            if (chunk === '[DONE]') continue;
+            botEl.textContent += chunk;
+            log.scrollTop = log.scrollHeight;
+          }
+        }
+      }
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const message = input.value.trim();
+      if (!message) return;
+      addMessage('user', message);
+      input.value = '';
+      send.disabled = true;
+      const botEl = addMessage('bot', '…');
+      try {
+        await streamReply(message, botEl);
+      } catch (err) {
+        botEl.textContent = 'Network error. Please try again.';
+      } finally {
+        send.disabled = false;
+        input.focus();
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+# Secrets — never bake into an image
+.env
+.env.*
+!.env.example
+
+# VCS / CI
+.git/
+.github/
+
+# Python caches & envs
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local artifacts / docs not needed at runtime
+*.md
+!README.md
+eval_results*.json
+.DS_Store

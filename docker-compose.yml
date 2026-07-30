@@ -1,0 +1,56 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ipa-app:latest
+    env_file:
+      - .env
+    environment:
+      # Point the app at the in-network collector (overrides .env default name).
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_SEMCONV_STABILITY_OPT_IN: gen_ai_latest_experimental
+      # Read-only root FS: redirect all library caches to the tmpfs mount.
+      XDG_CACHE_HOME: /tmp/cache
+      HF_HOME: /tmp/cache
+      # Disable Traceloop's own product telemetry (privacy + no network/cache).
+      TRACELOOP_TELEMETRY: "false"
+    ports:
+      - "8003:8003"
+    depends_on:
+      otel-collector:
+        condition: service_started
+    # --- Container hardening --------------------------------------------------
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+    restart: unless-stopped
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.118.0
+    command: ["--config=/etc/otel/otel-collector-config.yaml"]
+    volumes:
+      - ./otel/otel-collector-config.yaml:/etc/otel/otel-collector-config.yaml:ro
+    depends_on:
+      jaeger:
+        condition: service_started
+    ports:
+      - "4317:4317"   # OTLP gRPC
+      - "4318:4318"   # OTLP HTTP
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "16686:16686"  # Jaeger UI
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
